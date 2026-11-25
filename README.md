@@ -1,5 +1,7 @@
 # Pushover Python Utility
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A lightweight Python command-line utility and reusable module for sending [Pushover](https://pushover.net/) notifications from scripts, automated jobs and applications such as Holiday Display.
 
 ## Features
@@ -194,6 +196,7 @@ The current implementation includes application tokens in log and metadata filen
 pushover/
 ├── pushover.py
 ├── README.md
+├── LICENSE
 ├── .gitignore             # recommended
 └── pushover_secrets.py    # private, not tracked
 ```
@@ -210,4 +213,8 @@ For automated testing, mock HTTPS connections and use isolated temporary metadat
 
 ## License
 
-No license was supplied with the reviewed source. See the repository's license file if one is added.
+Copyright (c) 2026 David McCall.
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+
+This is an independent utility and is not an official Pushover product.
