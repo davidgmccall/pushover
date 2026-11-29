@@ -1,0 +1,16 @@
+[run]
+branch = True
+include = */pushover.py
+omit =
+    */tests/*
+    */dist-packages/*
+    */site-packages/*
+    */pushover_secrets.py
+
+[report]
+show_missing = True
+omit =
+    */tests/*
+    */dist-packages/*
+    */site-packages/*
+    */pushover_secrets.py

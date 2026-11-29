@@ -1,0 +1,5 @@
+# Phase 10 — Security audit
+
+Manual source review found metadata chmod/read followed symbolic links, special files could block opening, and a raw configured default token could appear in CLI help. Metadata reads and migration now use private_open with O_NOFOLLOW, O_NONBLOCK and regular-file validation. CLI help omits default values. Ignore patterns cover local state and credentials.
+
+37 tests pass; 217 statements and 60 branches, 100% combined coverage on Python 3.13.5. Network mocked. No third-party runtime imports other than the private configuration module. Bandit and pip-audit are unavailable in the validation environment; no vulnerability database result is claimed. Global pip check reports an unrelated moviepy/Pillow mismatch. Run dependency auditing in the actual deployment environment. Trusted directories remain required; hard links, parent-directory races, log rotation and distributed Dropbox locking are not fully protected. Git history and actual credentials were not audited.

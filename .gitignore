@@ -1,0 +1,32 @@
+__pycache__/
+.coverage
+htmlcov/
+pushover_secrets.py
+pushover_secrets-for-chatgpt.py
+.env
+.env.*
+!.env.example
+*.pyc
+*.log
+push_over_*.json
+push_over_*.lock
+.pushover-*
+.coverage.*
+
+# Local development and distribution artifacts
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+*.tar.gz
+*.zip
+*.log.*
+*.pem
+*.key
+
+# CI coverage report
+/coverage.xml

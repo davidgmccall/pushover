@@ -1,5 +1,11 @@
 # Pushover Python Utility
 
+[![GitHub CI](https://github.com/davidgmccall/pushover/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/davidgmccall/pushover/actions/workflows/tests.yml)
+[![GitLab CI](https://gitlab.com/davidgmccall-group/pushover/badges/main/pipeline.svg)](https://gitlab.com/davidgmccall-group/pushover/-/pipelines)
+[![Coverage](https://gitlab.com/davidgmccall-group/pushover/badges/main/coverage.svg)](https://gitlab.com/davidgmccall-group/pushover/-/pipelines)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A lightweight Python command-line utility and reusable module for sending [Pushover](https://pushover.net/) notifications from scripts, automated jobs and applications such as Holiday Display.
@@ -17,13 +23,9 @@ A lightweight Python command-line utility and reusable module for sending [Pusho
 
 ## Installation
 
-Clone this repository or copy `pushover.py` into a directory on your Python module search path. Use Python 3.
+Clone this repository or copy `pushover.py` into a directory on your Python module search path. Use Python 3 on Linux or another compatible POSIX platform (the utility uses `fcntl.flock`). Regression testing has been performed on Python 3.13; security auditing has also been performed on Python 3.14. Windows is not supported natively.
 
-The module requires a private `pushover_secrets.py` file and writable log and metadata directories. Create these directories:
-
-```bash
-mkdir -p "$HOME/.logs" "$HOME/Dropbox/Environment/hosts"
-```
+The module requires a private `pushover_secrets.py` file. Log and metadata directories are created automatically. Dropbox is not required.
 
 ## Credential configuration
 
@@ -44,30 +46,20 @@ APP_TOKENS = {
 }
 ```
 
-Both `framepi` and `dropbox` aliases must exist for the current defaults to work. Additional applications can be registered in both mappings. `NAME_TOKENS` maps names to tokens; `APP_TOKENS` maps tokens to names.
+Neither `framepi` nor `dropbox` is required. The Python API prefers `framepi` and the CLI prefers `dropbox` when present; otherwise each uses the first registered alias. Set `PUSHOVER_DEFAULT_APP` to a registered alias to override both defaults. Explicit tokens or aliases take precedence. Additional applications can be registered in both mappings. `NAME_TOKENS` maps names to tokens; `APP_TOKENS` maps tokens to names.
 
 The environment variable names above are an example configuration, not variables read directly by `pushover.py`. Obtain your user key and application tokens from your Pushover account and configure them privately.
 
-### Initialize message metadata
+### Storage configuration
 
-Each registered application needs an existing, readable JSON metadata file. The module does not automatically create a missing file on first use. Run this once from the repository directory after configuring credentials:
+| `PUSHOVER_STORAGE` | Behavior |
+| --- | --- |
+| `auto` (default) | Use the existing Dropbox hosts directory if present; otherwise use local storage |
+| `local` | Use `$XDG_STATE_HOME/pushover` or `~/.local/state/pushover` |
+| `shared` | Use the directory specified by `PUSHOVER_METADATA_DIR` |
+| `disabled` | Disable persistent counters and duplicate suppression across calls |
 
-```bash
-python3 - <<'PY'
-from pathlib import Path
-from pushover_secrets import APP_TOKENS
-
-base = Path.home() / "Dropbox" / "Environment" / "hosts"
-base.mkdir(parents=True, exist_ok=True)
-for token, name in APP_TOKENS.items():
-    path = base / f"push_over_{token}_{name}.json"
-    if not path.exists():
-        path.write_text("{}\n", encoding="utf-8")
-        path.chmod(0o600)
-PY
-```
-
-Do not overwrite existing metadata files, as this would discard counters.
+For installations without Dropbox, use `export PUSHOVER_STORAGE=local` to explicitly select local storage. For shared storage, set both `PUSHOVER_STORAGE=shared` and `PUSHOVER_METADATA_DIR` to your chosen directory. Missing metadata files are initialized automatically. Do not overwrite existing metadata files.
 
 ## Command-line usage
 
@@ -81,10 +73,10 @@ python3 pushover.py --help
 | Argument | Description | Default |
 | --- | --- | --- |
 | `message` | Required notification text | None |
-| `--token` | Registered application alias or token | `dropbox` token |
+| `--token` | Registered application alias or token | Configured default or `dropbox` if present, otherwise first alias |
 | `--title` | Notification title | Local hostname |
 
-Prefer aliases rather than raw tokens on the command line. The current help formatter may display the default application token; avoid publishing unredacted help output.
+Prefer aliases rather than raw tokens on the command line. Help does not display configured defaults or secret tokens.
 
 ## Python API
 
@@ -101,12 +93,12 @@ pushMessage("Application started", app_token="framepi",
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `message` | Notification text | Required |
-| `app_token` | Registered token or alias | `framepi` token |
+| `app_token` | Registered token or alias | Configured default or `framepi` if present, otherwise first alias |
 | `user_key` | Pushover recipient key | `USER_KEY` |
 | `title` | Notification title | Hostname |
 | `exit_too_many_duplicates` | Exit on reaching the duplicate threshold | `True` |
 
-The function sends synchronously and does not return a delivery result. It logs the HTTP response status and reason. A non-success HTTP status is not explicitly converted into an exception.
+The function sends synchronously and does not return a delivery result. It requires HTTP 200 and a JSON response with status 1 before counting a notification as accepted. Network operations use a 15-second socket timeout; connections and responses are closed. Failures exit with code 213. No automatic retries are performed.
 
 Messages longer than 1,024 characters and titles longer than 246 characters are shortened by retaining their beginning and end with an ellipsis marker.
 
@@ -130,18 +122,18 @@ Holiday Display also supports disabling notifications with `--no-pushover`.
 
 These are local application limits, not a statement of the Pushover service quota.
 
-The utility compares the message text with the last recorded message; titles are not part of the duplicate comparison. Suppressed messages are also recorded as the last message. The duplicate counter accumulates within the stored month rather than resetting on every successful send. When the threshold is reached and duplicate exits are enabled, the process exits before writing that invocation's updated metadata.
+The utility compares message text (not titles) with the last recorded message. Suppressed messages are also recorded. The consecutive duplicate counter resets on a different message or a new hour. When the threshold is reached and duplicate exits are enabled, the updated metadata is saved before exit 255.
 
-Counters use local clock hour and month keys. A new hour key clears the previous message and removes other hour keys. A new month key resets the metadata. The keys do not include the day or year, so long gaps between invocations can leave stale counters. Counts are incremented before the HTTP request and may include unsuccessful HTTP responses.
+Counters use local calendar hour and month periods, including the date and year. Existing legacy counters without period fields are retained when their hour/month keys match, then stamped with the current period on the next successful metadata write. Only accepted API requests increment sent counters. Older versions do not understand the new period fields; update all shared-state writers together.
 
 ## Persistent state and logging
 
 | Purpose | Location |
 | --- | --- |
-| Message metadata | `~/Dropbox/Environment/hosts/push_over_<token>_<name>.json` |
-| Log file | `~/.logs/push_over_<token>_<name>.log` |
+| Message metadata | `<selected storage directory>/push_over_<name>_<digest>.json` |
+| Log file | `~/.logs/push_over_<name>_<digest>.log` |
 
-Metadata tracks hourly and monthly counts, the last message, duplicate counts and over-limit counts. Dropbox synchronization is optional in the sense that the directory can be local; the path itself is currently fixed. Concurrent writers are not protected by file locking, so shared counters are best-effort rather than a strict distributed rate limiter.
+Metadata tracks hourly and monthly counts, the last message, duplicate counts and over-limit counts. Dropbox synchronization is optional; see storage configuration. Metadata writes use a private temporary file, flush and fsync, then atomic replacement. A persistent per-application `.lock` file serializes read/send/write transactions using POSIX advisory locking (`fcntl.flock`). Do not delete lock files while processes are running. This protects cooperating processes on the same Linux host and filesystems supporting flock; Dropbox synchronization does not distribute locks between computers. Shared cloud counters remain best-effort. A crash after API acceptance but before saving state can still lose a count.
 
 ### `PushOverUnbufferedLogger`
 
@@ -188,7 +180,7 @@ __pycache__/
 push_over_*.json
 ```
 
-The current implementation includes application tokens in log and metadata filenames and logs message contents and titles. Protect those directories and do not publish their listings or logs. Prefer private permissions and rotate any credentials that have been exposed. The current implementation also logs metadata-loading exceptions, which may reveal a token-bearing path.
+New filenames use a sanitized application name and a truncated SHA-256 digest of the token. Existing metadata is renamed automatically when the new file does not exist. If both exist, the new file takes precedence. Update all cooperating processes before migration. Old logs, lock files, backups and cloud history may still contain token-bearing filenames; review them privately and rotate exposed credentials. New active logs, metadata and lock files use mode 0600; existing directories are not chmodded. Message contents and titles are still logged, so do not put secrets in them. Metadata and network errors omit exception text. Copy `pushover_secrets.py.example` to `pushover_secrets.py` to use environment-based credentials. Legacy aliases are optional. Metadata reads and legacy migration reject symbolic links and non-regular files; use trusted directories because parent-directory races, hard links and log rotation are not fully protected. CLI help does not print configured defaults.
 
 ## Project structure
 
@@ -197,7 +189,14 @@ pushover/
 ├── pushover.py
 ├── README.md
 ├── LICENSE
-├── .gitignore             # recommended
+├── .gitignore
+├── .coveragerc
+├── pushover_test.bash
+├── pushover_audit.bash
+├── pushover_secrets.py.example
+├── benchmarks/
+├── tests/
+├── documentation/
 └── pushover_secrets.py    # private, not tracked
 ```
 
@@ -209,7 +208,59 @@ Check syntax without sending a notification:
 python3 -m py_compile pushover.py
 ```
 
-For automated testing, mock HTTPS connections and use isolated temporary metadata and log directories to avoid sending real notifications or modifying production counters. No test suite or coverage figures are claimed here.
+For automated testing, mock HTTPS connections and use isolated temporary metadata and log directories to avoid sending real notifications or modifying production counters. Run `./pushover_test.bash` with coverage.py installed. It runs the isolated tests, reports production statement and branch coverage, generates HTML and opens it with `xdg-open`. Phase 10a verified 37 passing tests and 100% statement and branch coverage on Python 3.13.5.
+
+### Offline performance benchmark
+
+Run `python3 benchmarks/benchmark_pushover.py --iterations 500` to measure
+local storage, duplicate suppression and disabled storage. The test runner
+also runs this benchmark before opening the HTML coverage report. It uses
+fake credentials, temporary state, real local logging and a simulated API;
+network access is blocked. Timings include tracemalloc overhead and are not
+live API latency measurements. File descriptor counts are available on Linux.
+
+### Automated security audit
+
+Run `./pushover_audit.bash` from the repository. It uses Bandit and pip-audit
+from the existing picture-frame audit environment (`~/.cache/picture-frame-audit/bin`),
+or the directory specified by `PUSHOVER_AUDIT_BIN`. Install Gitleaks separately
+(a version supporting `git` and `dir` commands). The script scans production
+source, the active Python interpreter's purelib directory, Git history across
+local refs, tracked files and non-ignored untracked working-tree files. Gitleaks output is redacted.
+Review .gitignore before running: non-ignored private files may be scanned locally.
+Ignored untracked files, symlinks, remote-only refs and staged-only content not present in history
+or the working tree are not covered. Empty snapshots are rejected. pip-audit requires network access and
+scans installed packages, not just this utility's dependencies. A nonzero
+exit indicates a finding or audit failure; review results privately.
+
+## Preparing a contribution
+
+Install coverage.py in your development environment if needed (`python3 -m pip install coverage`). No third-party runtime packages are required. For headless testing, run:
+
+```bash
+python3 -m coverage run --rcfile=.coveragerc -m unittest discover -s tests -v
+python3 -m coverage report --rcfile=.coveragerc --fail-under=100
+```
+
+Review `documentation/PUBLIC-FILES-13.txt` before staging files. Keep private credentials, runtime metadata, logs and generated reports out of Git. Run the security audit again after staging and after committing, before publishing.
+
+## Continuous integration
+
+GitHub Actions and GitLab CI run the same headless `pushover_ci.bash` script
+on Python 3.13 and 3.14. Tests use fake credentials and block live network
+calls. Both pipelines require 100% combined statement and branch coverage
+and a clean Bandit scan, and retain HTML and Cobertura XML coverage reports.
+Development tools are installed from `requirements-dev.txt`; there are no
+third-party runtime dependencies. Run locally with:
+
+```bash
+python -m pip install -r requirements-dev.txt
+./pushover_ci.bash
+```
+
+The full local security audit remains separate from CI. See
+[release notes](documentation/RELEASE-13.md) for the v1.0.0 release candidate.
+Pipeline badges will be added once the current repository URLs are confirmed.
 
 ## License
 
