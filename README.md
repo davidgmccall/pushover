@@ -8,6 +8,17 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+<!-- phase-15b.2-verification:start -->
+![Recorded Python tests](https://img.shields.io/badge/recorded%20Python%20tests-37%20passing-brightgreen)
+![Recorded Python coverage](https://img.shields.io/badge/recorded%20Python%20coverage-100%25-brightgreen)
+
+Latest recorded local verification (2026-11-30, Python 3.14.4): **37 Python tests passed**, 217 executable statements and 60 branches, all covered (100%). These are recorded results, not live CI status. See the [changelog](documentation/CHANGELOG.md).
+<!-- phase-15b.2-verification:end -->
+
+<!-- phase-15b.3-release:start -->
+**Release candidate:** `v1.0.1` (not yet published). See [release preparation](documentation/RELEASE-15b.3.md).
+<!-- phase-15b.3-release:end -->
+
 A lightweight Python command-line utility and reusable module for sending [Pushover](https://pushover.net/) notifications from scripts, automated jobs and applications such as Holiday Display.
 
 ## Features
@@ -23,7 +34,7 @@ A lightweight Python command-line utility and reusable module for sending [Pusho
 
 ## Installation
 
-Clone this repository or copy `pushover.py` into a directory on your Python module search path. Use Python 3 on Linux or another compatible POSIX platform (the utility uses `fcntl.flock`). Regression testing has been performed on Python 3.13; security auditing has also been performed on Python 3.14. Windows is not supported natively.
+Clone this repository or copy `pushover.py` into a directory on your Python module search path. Use Python 3 on Linux or another compatible POSIX platform (the utility uses `fcntl.flock`). Regression testing has been performed on Python 3.13 and 3.14. Windows is not supported natively.
 
 The module requires a private `pushover_secrets.py` file. Log and metadata directories are created automatically. Dropbox is not required.
 
@@ -208,7 +219,7 @@ Check syntax without sending a notification:
 python3 -m py_compile pushover.py
 ```
 
-For automated testing, mock HTTPS connections and use isolated temporary metadata and log directories to avoid sending real notifications or modifying production counters. Run `./pushover_test.bash` with coverage.py installed. It runs the isolated tests, reports production statement and branch coverage, generates HTML and opens it with `xdg-open`. Phase 10a verified 37 passing tests and 100% statement and branch coverage on Python 3.13.5.
+For automated testing, mock HTTPS connections and use isolated temporary metadata and log directories to avoid sending real notifications or modifying production counters. Run `./pushover_test.bash` with coverage.py installed. It runs the isolated tests, reports production statement and branch coverage, generates HTML and opens it with `xdg-open`. The latest recorded local verification is summarized above.
 
 ### Offline performance benchmark
 
@@ -260,7 +271,6 @@ python -m pip install -r requirements-dev.txt
 
 The full local security audit remains separate from CI. See
 [release notes](documentation/RELEASE-13.md) for the v1.0.0 release candidate.
-Pipeline badges will be added once the current repository URLs are confirmed.
 
 ## License
 
