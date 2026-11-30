@@ -28,14 +28,17 @@ class PushoverTests(unittest.TestCase):
         secrets.USER_KEY = 'fake-user'
         spec = importlib.util.spec_from_file_location('pushover_under_test', Path(__file__).resolve().parents[1] / 'pushover.py')
         self.mod = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {'pushover_secrets': secrets}):
-            spec.loader.exec_module(self.mod)
+        guard = patch.dict(sys.modules, {'pushover_secrets': secrets})
+        guard.start()
+        self.addCleanup(guard.stop)
+        spec.loader.exec_module(self.mod)
         self.real_logger = self.mod.PushOverUnbufferedLogger
         for target, kwargs in [(patch.dict(os.environ, {}, clear=True), {}), (patch.object(self.mod.Path, 'home', return_value=self.home), {}), (patch.object(self.mod, 'PushOverUnbufferedLogger'), {}), (patch.object(self.mod.http.client, 'HTTPSConnection'), {})]:
             result = target.start(); self.addCleanup(target.stop)
             if isinstance(result, Mock):
                 if not hasattr(self, 'logger'): self.logger = result
                 else: self.network = result
+        self.mod._load_credentials()
         self.network.return_value.getresponse.return_value.status = 200
         self.network.return_value.getresponse.return_value.read.return_value = b'{"status": 1}'
     def test_local_default(self):
@@ -186,11 +189,12 @@ class PushoverTests(unittest.TestCase):
 
     def test_script_entry(self):
         import runpy
+        import io
         secrets = types.ModuleType('pushover_secrets')
         secrets.NAME_TOKENS = self.mod.NAME_TOKENS
         secrets.APP_TOKENS = self.mod.APP_TOKENS
         secrets.USER_KEY = self.mod.USER_KEY
-        with patch.dict(sys.modules, {'pushover_secrets': secrets, 'http.client': self.mod.http.client, 'http': self.mod.http}), patch.object(sys, 'argv', ['pushover.py', 'entry']), patch.dict(os.environ, {'PUSHOVER_STORAGE': 'disabled'}):
+        with patch.dict(sys.modules, {'pushover_secrets': secrets, 'http.client': self.mod.http.client, 'http': self.mod.http}), patch.object(sys, 'argv', ['pushover.py', 'entry']), patch.dict(os.environ, {'PUSHOVER_STORAGE': 'disabled'}), patch.object(sys, 'stdout', io.StringIO()):
             with self.assertRaises(SystemExit) as error:
                 runpy.run_path(str(Path(self.mod.__file__)), run_name='__main__')
         self.assertEqual(error.exception.code, 0)
@@ -363,3 +367,92 @@ class PushoverTests(unittest.TestCase):
         with patch.object(sys, 'stdout', output), self.assertRaises(SystemExit):
             self.mod.main(['pushover.py', '--help'])
         self.assertNotIn('fake-frame', output.getvalue())
+
+    def test_import_and_help_without_credentials(self):
+        import io
+        spec = importlib.util.spec_from_file_location('unconfigured_pushover', self.mod.__file__)
+        fresh = importlib.util.module_from_spec(spec)
+        with patch.object(self.mod.importlib, 'import_module', side_effect=AssertionError('Credential import forbidden')) as loader:
+            spec.loader.exec_module(fresh)
+            self.assertFalse(fresh._credentials_loaded)
+            with patch.object(sys, 'stdout', io.StringIO()), self.assertRaises(SystemExit) as error:
+                fresh.main(['pushover.py', '--help'])
+            self.assertEqual(error.exception.code, 0)
+            loader.assert_not_called()
+            self.assertFalse(fresh._credentials_loaded)
+        with self.assertRaises(AttributeError):
+            getattr(fresh, 'nonexistent_attribute')
+        self.network.assert_not_called()
+
+    def test_legacy_attributes_load_on_access(self):
+        spec = importlib.util.spec_from_file_location('unconfigured_pushover', self.mod.__file__)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        self.assertFalse(fresh._credentials_loaded)
+        self.assertEqual(fresh.USER_KEY, 'fake-user')
+        self.assertEqual(fresh.NAME_TOKENS['framepi'], 'fake-frame')
+        self.assertTrue(fresh._credentials_loaded)
+
+    def test_explicit_configuration_and_user_override(self):
+        from urllib.parse import parse_qs
+        config = self.home / 'private.py'
+        config.write_text("NAME_TOKENS = {'external': 'offline-external'}\n"
+                          "APP_TOKENS = {'offline-external': 'external'}\n"
+                          "USER_KEY = 'offline-recipient'\n", encoding='utf-8')
+        self.mod._credentials_loaded = False
+        os.environ['PUSHOVER_CONFIG_FILE'] = str(config)
+        os.environ['PUSHOVER_STORAGE'] = 'disabled'
+        self.mod.pushMessage('first')
+        body = parse_qs(self.network.return_value.request.call_args.args[2])
+        self.assertEqual(body['token'], ['offline-external'])
+        self.assertEqual(body['user'], ['offline-recipient'])
+        # Successful loading is cached; changing the file requires a restart.
+        config.unlink()
+        self.mod.pushMessage('second', 'external', 'offline-override', 'title', False)
+        body = parse_qs(self.network.return_value.request.call_args.args[2])
+        self.assertEqual(body['user'], ['offline-override'])
+        self.assertEqual(body['title'], ['title'])
+
+    def test_configuration_failure_sanitized_and_retryable(self):
+        import io
+        config = self.home / 'private.py'
+        config.write_text("raise ValueError('private diagnostic')\n", encoding='utf-8')
+        self.mod._credentials_loaded = False
+        for path in ('', 'relative.py', str(self.home / 'missing.py'), str(self.home / 'wrong.txt'), str(config)):
+            with self.subTest(path=path), patch.dict(os.environ, {'PUSHOVER_CONFIG_FILE': path}), patch.object(sys, 'stderr', io.StringIO()) as output:
+                with self.assertRaises(SystemExit) as error:
+                    self.mod.pushMessage('not sent')
+                self.assertEqual(error.exception.code, 213)
+                self.assertEqual(output.getvalue(), 'Unable to load Pushover credentials\n')
+                self.assertFalse(self.mod._credentials_loaded)
+        with patch.dict(os.environ, {'PUSHOVER_CONFIG_FILE': str(config)}), patch.object(sys, 'stderr', io.StringIO()) as output:
+            self.assertEqual(self.mod.main(['pushover.py', 'not sent']), 213)
+            self.assertEqual(output.getvalue(), 'Unable to load Pushover credentials\n')
+        self.network.assert_not_called()
+        self.mod.pushMessage('retry with legacy configuration')
+        self.network.return_value.request.assert_called_once()
+
+    def test_missing_legacy_and_incomplete_config(self):
+        import io
+        self.mod._credentials_loaded = False
+        with patch.object(self.mod.importlib, 'import_module', side_effect=ModuleNotFoundError('private diagnostic')), patch.object(sys, 'stderr', io.StringIO()):
+            with self.assertRaises(SystemExit) as error:
+                self.mod.pushMessage('not sent')
+            self.assertEqual(error.exception.code, 213)
+        config = self.home / 'private.py'
+        config.write_text('NAME_TOKENS = {}\n', encoding='utf-8')
+        os.environ['PUSHOVER_CONFIG_FILE'] = str(config)
+        with self.assertRaisesRegex(RuntimeError, '^Unable to load Pushover credentials$'):
+            self.mod._load_credentials()
+        self.network.assert_not_called()
+
+    def test_unavailable_config_loader(self):
+        config = self.home / 'private.py'
+        config.touch()
+        os.environ['PUSHOVER_CONFIG_FILE'] = str(config)
+        self.mod._credentials_loaded = False
+        for spec in (None, types.SimpleNamespace(loader=None)):
+            with patch.object(self.mod.importlib.util, 'spec_from_file_location', return_value=spec):
+                with self.assertRaisesRegex(RuntimeError, '^Unable to load Pushover credentials$'):
+                    self.mod._load_credentials()
+        self.network.assert_not_called()

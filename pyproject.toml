@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=84.1.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dgm-pushover"
+version = "1.1.0"
+description = "Python utility for Pushover notifications and duplicate suppression"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+classifiers = [
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+[project.scripts]
+pushover = "pushover:main"
+
+[project.urls]
+Repository = "https://github.com/davidgmccall/pushover"
+"GitLab mirror" = "https://gitlab.com/davidgmccall-group/pushover"
+
+[tool.setuptools]
+py-modules = ["pushover"]
+include-package-data = false

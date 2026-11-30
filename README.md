@@ -9,14 +9,16 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 <!-- phase-15b.2-verification:start -->
-![Recorded Python tests](https://img.shields.io/badge/recorded%20Python%20tests-37%20passing-brightgreen)
+![Recorded Python tests](https://img.shields.io/badge/recorded%20Python%20tests-43%20passing-brightgreen)
 ![Recorded Python coverage](https://img.shields.io/badge/recorded%20Python%20coverage-100%25-brightgreen)
 
-Latest recorded local verification (2026-11-30, Python 3.14.4): **37 Python tests passed**, 217 executable statements and 60 branches, all covered (100%). These are recorded results, not live CI status. See the [changelog](documentation/CHANGELOG.md).
+Latest recorded local verification (2026-11-30, Python 3.14.4, development version): **43 Python tests passed**, 263 statements and 74 branches covered (100%). These are recorded results, not live CI status. See the [changelog](documentation/CHANGELOG.md).
 <!-- phase-15b.2-verification:end -->
 
 <!-- phase-15b.3-release:start -->
-**Release candidate:** `v1.0.1` (not yet published). See [release preparation](documentation/RELEASE-15b.3.md).
+![Package version](https://img.shields.io/badge/package%20version-1.1.0-blue)
+
+**Release version:** `1.1.0` (publication pending). See [release preparation](documentation/RELEASE-16i.1.md).
 <!-- phase-15b.3-release:end -->
 
 A lightweight Python command-line utility and reusable module for sending [Pushover](https://pushover.net/) notifications from scripts, automated jobs and applications such as Holiday Display.
@@ -34,13 +36,36 @@ A lightweight Python command-line utility and reusable module for sending [Pusho
 
 ## Installation
 
-Clone this repository or copy `pushover.py` into a directory on your Python module search path. Use Python 3 on Linux or another compatible POSIX platform (the utility uses `fcntl.flock`). Regression testing has been performed on Python 3.13 and 3.14. Windows is not supported natively.
+<!-- phase-16i.1-wheel -->
+For a normal installation, download the verified wheel and its `SHA256SUMS` from the project releases once published, verify the checksum, and install the wheel using your application interpreter:
 
-The module requires a private `pushover_secrets.py` file. Log and metadata directories are created automatically. Dropbox is not required.
+```bash
+python3 -m pip install /path/to/dgm_pushover-1.1.0-py3-none-any.whl
+python3 -m pushover --help
+```
+
+For development, use the editable checkout below. The package is not published to PyPI.
+
+Clone this repository and install it in editable mode with the Python interpreter used by your applications (Python 3.13 or later on Linux):
+
+```bash
+python3 -m pip install -e .
+python3 -m pushover --help
+```
+
+The distribution is named `dgm-pushover`; its Python import and installed console command are both `pushover`. Direct execution of `pushover.py` remains supported. Importing the module and displaying help do not require credentials. Sending notifications still requires private configuration. Log and metadata directories are created automatically. Dropbox is not required. Windows is not supported natively.
 
 ## Credential configuration
 
-Create `pushover_secrets.py` alongside `pushover.py` or elsewhere on `PYTHONPATH`. The following is an example using environment variables instead of hardcoded credentials:
+The existing private `pushover_secrets.py` module remains supported. It can be placed on the Python module search path. Editable installation alone does not guarantee discovery of an adjacent private module; prefer the explicit configuration path below. For an installed copy independent of the checkout, set `PUSHOVER_CONFIG_FILE` to the absolute path of a trusted private Python file:
+
+```bash
+export PUSHOVER_CONFIG_FILE="$HOME/.config/pushover/pushover_secrets.py"
+```
+
+The explicitly configured file takes precedence over legacy module discovery. An invalid explicit path fails rather than silently falling back. Configuration is loaded on first use and cached for the process; restart applications after changing credentials or the configuration path. Failed loading can be retried. This is executable Python configuration: only use a file you control, preferably in a directory with mode `0700` and a file with mode `0600`. Keep it outside public source and distribution directories. Explicit Python file loading may create a local `__pycache__`; protect the entire configuration directory.
+
+The following is an example using environment variables instead of hardcoded credentials:
 
 ```python
 import os
@@ -87,7 +112,7 @@ python3 pushover.py --help
 | `--token` | Registered application alias or token | Configured default or `dropbox` if present, otherwise first alias |
 | `--title` | Notification title | Local hostname |
 
-Prefer aliases rather than raw tokens on the command line. Help does not display configured defaults or secret tokens.
+Prefer aliases rather than raw tokens on the command line. Help does not display configured defaults or secret tokens and does not load the private configuration. Missing or unreadable credentials cause a sanitized diagnostic and exit status 213.
 
 ## Python API
 
@@ -105,7 +130,7 @@ pushMessage("Application started", app_token="framepi",
 | --- | --- | --- |
 | `message` | Notification text | Required |
 | `app_token` | Registered token or alias | Configured default or `framepi` if present, otherwise first alias |
-| `user_key` | Pushover recipient key | `USER_KEY` |
+| `user_key` | Pushover recipient key | Configured `USER_KEY`, resolved at first use |
 | `title` | Notification title | Hostname |
 | `exit_too_many_duplicates` | Exit on reaching the duplicate threshold | `True` |
 
@@ -115,11 +140,7 @@ Messages longer than 1,024 characters and titles longer than 246 characters are 
 
 ### Holiday Display integration
 
-Holiday Display can import this module to send startup and seasonal notifications. Ensure this repository and the private configuration module are available on its Python search path. For example, from this repository directory:
-
-```bash
-export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
-```
+Holiday Display and picture-frame can import this module to send optional notifications. Install the editable distribution using the same interpreter as the display applications and make the private credential configuration available to their processes. Existing `PYTHONPATH` and legacy module-based configurations remain supported during migration.
 
 Holiday Display also supports disabling notifications with `--no-pushover`.
 

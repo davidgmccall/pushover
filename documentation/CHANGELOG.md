@@ -1,5 +1,13 @@
 # Pushover Python Utility changelog
 
+## 1.1.0 (release preparation)
+
+- Add standard Python packaging (`dgm-pushover`), editable installs, wheel and source distributions, and a `pushover` console command.
+- Defer private credential loading until first use; support trusted external Python configuration via `PUSHOVER_CONFIG_FILE` while preserving the existing notification API.
+- Verify both display integrations without the legacy `.pth` file.
+- Add distribution allowlists, checksum verification, offline install/runtime/uninstall probes and packaging CI on Python 3.13 and 3.14.
+- Recorded development verification: 43 Pushover tests and 1,304 combined tests with full measured coverage; automated source, history, dependency and distribution scans passed. Final release builds and hosted pipelines are pending.
+
 ## 1.0.1 (release candidate)
 
 ### Documentation and verification

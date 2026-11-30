@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
 import argparse
 import hashlib
+import importlib
+import importlib.util
 import re
 import stat
 import fcntl
 import tempfile
+import threading
 import http.client
 import json
 import logging
@@ -17,7 +20,45 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from pushover_secrets import APP_TOKENS, NAME_TOKENS, USER_KEY
+# Resolve private configuration only when it is first needed.
+_credentials_loaded = False
+_credentials_lock = threading.Lock()
+_DEFAULT_USER_KEY = object()
+_CREDENTIAL_NAMES = ("APP_TOKENS", "NAME_TOKENS", "USER_KEY")
+
+
+def _load_credentials():
+    global _credentials_loaded, APP_TOKENS, NAME_TOKENS, USER_KEY
+    with _credentials_lock:
+        if _credentials_loaded:
+            return
+        try:
+            configured = os.environ.get("PUSHOVER_CONFIG_FILE")
+            if configured is None:
+                secrets = importlib.import_module("pushover_secrets")
+            else:
+                path = Path(configured).expanduser()
+                if not path.is_absolute() or path.suffix != ".py" or not path.is_file():
+                    raise ValueError("Expected an absolute path to a Python configuration file")
+                spec = importlib.util.spec_from_file_location("_pushover_private_config", path)
+                if spec is None or spec.loader is None:
+                    raise ValueError("Unable to load Python configuration file")
+                secrets = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(secrets)
+            values = tuple(getattr(secrets, name) for name in _CREDENTIAL_NAMES)
+        except Exception:
+            # Configuration errors can contain credentials; do not expose their text.
+            raise RuntimeError("Unable to load Pushover credentials") from None
+        APP_TOKENS, NAME_TOKENS, USER_KEY = values
+        _credentials_loaded = True
+
+
+def __getattr__(name):
+    """Preserve explicit access to the legacy credential attributes."""
+    if name not in _CREDENTIAL_NAMES:
+        raise AttributeError(name)
+    _load_credentials()
+    return globals()[name]
 
 HOUR_MAX = 13
 MONTH_MAX = 10000
@@ -172,6 +213,7 @@ def send_notification(app_token, user_key, title, message, logger):
 
 def default_application(preferred):
     """Keep legacy defaults, with a configurable or first registered alias."""
+    _load_credentials()
     return os.environ.get("PUSHOVER_DEFAULT_APP") or (
         preferred if preferred in NAME_TOKENS else next(iter(NAME_TOKENS), None)
     )
@@ -180,10 +222,17 @@ def default_application(preferred):
 def pushMessage(
     message,
     app_token=None,
-    user_key=USER_KEY,
+    user_key=_DEFAULT_USER_KEY,
     title=socket.gethostname(),
     exit_too_many_duplicates=True,
 ):
+    try:
+        _load_credentials()
+    except RuntimeError as error:
+        print(str(error), file=sys.stderr)
+        sys.exit(213)
+    if user_key is _DEFAULT_USER_KEY:
+        user_key = USER_KEY
     try:
         if app_token is None:
             app_token = default_application("framepi")
@@ -310,11 +359,17 @@ def main(argv=None):
         formatter_class=argparse.HelpFormatter
     )
     parser.add_argument("message", help="Message to post")
-    parser.add_argument("--token", default=default_application("dropbox"), help="Application alias or token (configured default)", metavar="APP")
+    parser.add_argument("--token", default=None, help="Application alias or token (configured default)", metavar="APP")
     parser.add_argument("--title", default=socket.gethostname(), help="Message title")
 
     args = parser.parse_args(None if argv is None else argv[1:])
 
+    if args.token is None:
+        try:
+            args.token = default_application("dropbox")
+        except RuntimeError as error:
+            print(str(error), file=sys.stderr)
+            return 213
     pushMessage(args.message, app_token=args.token, title=args.title)
 
     return 0

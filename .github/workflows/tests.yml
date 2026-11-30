@@ -27,3 +27,21 @@ jobs:
             htmlcov/
             coverage.xml
           if-no-files-found: warn
+  packaging:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: bash packaging_ci.bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions-python-${{ matrix.python-version }}
+          path: dist/ci-packaging-*/
+          if-no-files-found: error
+          retention-days: 7

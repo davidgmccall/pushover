@@ -1,0 +1,4 @@
+# Start with an empty file list; allow only reviewed distribution inputs.
+global-exclude *
+include pyproject.toml MANIFEST.in README.md LICENSE
+include pushover.py pushover_secrets.py.example
