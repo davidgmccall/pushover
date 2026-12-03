@@ -1,0 +1,56 @@
+--- a/README.md
++++ b/README.md
+@@ -18,11 +18,24 @@
+ ## Installation
+ 
+-Clone this repository or copy `pushover.py` into a directory on your Python module search path. Use Python 3 on Linux or another compatible POSIX platform (the utility uses `fcntl.flock`). Regression testing has been performed on Python 3.13 and 3.14. Windows is not supported natively.
+-
+-The module requires a private `pushover_secrets.py` file. Log and metadata directories are created automatically. Dropbox is not required.
++Clone this repository and install it in editable mode with the Python interpreter used by your applications (Python 3.13 or later on Linux):
++
++```bash
++python3 -m pip install -e .
++python3 -m pushover --help
++```
++
++The distribution is named `dgm-pushover`; its Python import and installed console command are both `pushover`. Direct execution of `pushover.py` remains supported. Importing the module and displaying help do not require credentials. Sending notifications still requires private configuration. Log and metadata directories are created automatically. Dropbox is not required. Windows is not supported natively.
+ 
+ ## Credential configuration
+ 
+-Create `pushover_secrets.py` alongside `pushover.py` or elsewhere on `PYTHONPATH`. The following is an example using environment variables instead of hardcoded credentials:
++The existing private `pushover_secrets.py` module remains supported. It can be placed alongside the source checkout (with editable installation) or elsewhere on the Python module search path. For an installed copy independent of the checkout, set `PUSHOVER_CONFIG_FILE` to the absolute path of a trusted private Python file:
++
++```bash
++export PUSHOVER_CONFIG_FILE="$HOME/.config/pushover/pushover_secrets.py"
++```
++
++The explicitly configured file takes precedence over legacy module discovery. An invalid explicit path fails rather than silently falling back. Configuration is loaded on first use and cached for the process; restart applications after changing credentials or the configuration path. Failed loading can be retried. This is executable Python configuration: only use a file you control, preferably in a directory with mode `0700` and a file with mode `0600`. Keep it outside public source and distribution directories. Explicit Python file loading may create a local `__pycache__`; protect the entire configuration directory.
++
++The following is an example using environment variables instead of hardcoded credentials:
+ 
+ ```python
+@@ -71,5 +84,5 @@
+ | `--title` | Notification title | Local hostname |
+ 
+-Prefer aliases rather than raw tokens on the command line. Help does not display configured defaults or secret tokens.
++Prefer aliases rather than raw tokens on the command line. Help does not display configured defaults or secret tokens and does not load the private configuration. Missing or unreadable credentials cause a sanitized diagnostic and exit status 213.
+ 
+ ## Python API
+@@ -89,5 +102,5 @@
+ | `message` | Notification text | Required |
+ | `app_token` | Registered token or alias | Configured default or `framepi` if present, otherwise first alias |
+-| `user_key` | Pushover recipient key | `USER_KEY` |
++| `user_key` | Pushover recipient key | Configured `USER_KEY`, resolved at first use |
+ | `title` | Notification title | Hostname |
+ | `exit_too_many_duplicates` | Exit on reaching the duplicate threshold | `True` |
+@@ -99,9 +112,5 @@
+ ### Holiday Display integration
+ 
+-Holiday Display can import this module to send startup and seasonal notifications. Ensure this repository and the private configuration module are available on its Python search path. For example, from this repository directory:
+-
+-```bash
+-export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
+-```
++Holiday Display and picture-frame can import this module to send optional notifications. Install the editable distribution using the same interpreter as the display applications and make the private credential configuration available to their processes. Existing `PYTHONPATH` and legacy module-based configurations remain supported during migration.
+ 
+ Holiday Display also supports disabling notifications with `--no-pushover`.
