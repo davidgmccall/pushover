@@ -44,7 +44,50 @@ python3 -m pip install /path/to/dgm_pushover-1.1.0-py3-none-any.whl
 python3 -m pushover --help
 ```
 
-For development, use the editable checkout below. The package is not published to PyPI.
+### Install directly from GitHub or GitLab
+
+Use Python 3.13 or later (tested on Linux with Python 3.13 and 3.14), Git,
+and pip in a virtual environment or the intended application environment.
+Choose one of the following commands; PyPI publication is not required.
+The build may download setuptools (84.1.0 or newer).
+
+**GitHub (latest default-branch source):**
+
+```bash
+python3 -m pip install "git+https://github.com/davidgmccall/pushover.git"
+```
+
+**GitLab (latest default-branch source):**
+
+```bash
+python3 -m pip install "git+https://gitlab.com/davidgmccall-group/pushover.git"
+```
+
+For reproducible release selection, use a release tag instead (choose either mirror):
+
+```bash
+python3 -m pip install "git+https://github.com/davidgmccall/pushover.git@v1.1.0"
+python3 -m pip install "git+https://gitlab.com/davidgmccall-group/pushover.git@v1.1.0"
+```
+
+Verify the installation:
+
+```bash
+python3 -m pip show dgm-pushover
+python3 -m pip check
+python3 -c 'import pushover'
+python3 -m pushover --help
+```
+
+A Git installation builds from source; it is not the checksum-verified release
+wheel. For audited deployments, prefer the published wheel and verify its
+SHA-256 checksum. To upgrade to a newer released version, select its tag and
+add `--upgrade`. An unchanged package version may require
+`--force-reinstall` to refresh development code.
+
+### Development installation
+
+The package is not published to PyPI.
 
 Clone this repository and install it in editable mode with the Python interpreter used by your applications (Python 3.13 or later on Linux):
 
@@ -140,7 +183,7 @@ Messages longer than 1,024 characters and titles longer than 246 characters are 
 
 ### Holiday Display integration
 
-Holiday Display and picture-frame can import this module to send optional notifications. Install the editable distribution using the same interpreter as the display applications and make the private credential configuration available to their processes. Existing `PYTHONPATH` and legacy module-based configurations remain supported during migration.
+Holiday Display and picture-frame can import this module to send optional notifications. Install the distribution using the same interpreter as the display applications and make the private credential configuration available to their processes. Existing `PYTHONPATH` and legacy module-based configurations remain supported during migration.
 
 Holiday Display also supports disabling notifications with `--no-pushover`.
 
