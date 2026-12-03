@@ -18,7 +18,7 @@ Latest recorded local verification (2026-11-30, Python 3.14.4, development versi
 <!-- phase-15b.3-release:start -->
 ![Package version](https://img.shields.io/badge/package%20version-1.1.0-blue)
 
-**Release version:** `1.1.0` (publication pending). See [release preparation](documentation/RELEASE-16i.1.md).
+**Release version:** `1.1.0` (release tag available on both mirrors). See [release preparation](documentation/RELEASE-16i.1.md).
 <!-- phase-15b.3-release:end -->
 
 A lightweight Python command-line utility and reusable module for sending [Pushover](https://pushover.net/) notifications from scripts, automated jobs and applications such as Holiday Display.
@@ -37,7 +37,7 @@ A lightweight Python command-line utility and reusable module for sending [Pusho
 ## Installation
 
 <!-- phase-16i.1-wheel -->
-For a normal installation, download the verified wheel and its `SHA256SUMS` from the project releases once published, verify the checksum, and install the wheel using your application interpreter:
+For a normal installation, download the verified wheel and its `SHA256SUMS` from the project release pages when available, verify the checksum, and install the wheel using your application interpreter:
 
 ```bash
 python3 -m pip install /path/to/dgm_pushover-1.1.0-py3-none-any.whl
@@ -84,6 +84,22 @@ wheel. For audited deployments, prefer the published wheel and verify its
 SHA-256 checksum. To upgrade to a newer released version, select its tag and
 add `--upgrade`. An unchanged package version may require
 `--force-reinstall` to refresh development code.
+
+### Public installation release checks
+
+Maintainers can verify both public mirrors and the current release tag from
+fresh environments after publishing and synchronizing them:
+
+```bash
+PYTHON=python3.13 bash verify_git_install.bash all both
+PYTHON=python3.14 bash verify_git_install.bash all both
+```
+
+Selectors: `main|release|all` and `github|gitlab|both`.
+The expected package version comes from the checkout's `pyproject.toml`.
+HTTPS tests disable interactive Git authentication and credential helpers.
+Network-dependent checks run separately from ordinary CI.
+See [Phase 17 verification](documentation/GIT-INSTALL-17.md) for recorded results.
 
 ### Development installation
 
