@@ -4,6 +4,11 @@ set -euo pipefail
 umask 077
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 python="$(command -v python3)"
+# Derive a stable timestamp before entering the isolated build environment.
+SOURCE_DATE_EPOCH="$(git -C "$root" log -1 --format=%ct)"
+[[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]] || { echo "Missing commit timestamp" >&2; exit 1; }
+export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
+printf 'SOURCE_DATE_EPOCH=%s\n' "$SOURCE_DATE_EPOCH"
 run() { printf '\n\033[7m %s \033[0m\n' "$*"; "$@"; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [[ "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]] || fail 'Linux x86_64 runner required'
@@ -43,7 +48,7 @@ run "$build_python" -I -m pip install --no-index --no-deps --find-links "$work/w
 run "$build_python" -I -m pip check
 run "$build_python" -I -c 'from importlib.metadata import version; import sys; sys.exit(0 if (version("pip"), version("setuptools")) == ("26.3", "84.2.1") else "Unexpected build toolchain")'
 # Work on a fresh copy, so ignored files and previous builds cannot enter CI artifacts.
-for file in pushover.py pyproject.toml MANIFEST.in README.md LICENSE pushover_secrets.py.example build-distributions.py verify-installations.py; do
+for file in pushover.py pyproject.toml MANIFEST.in README.md LICENSE pushover_secrets.py.example build-distributions.py verify-installations.py normalize_sdist.py; do
     [[ -f "$root/$file" && ! -L "$root/$file" ]] || fail "Missing or unsafe input: $file"
     cp -- "$root/$file" "$work/source/$file"
 done
