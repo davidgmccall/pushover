@@ -352,6 +352,31 @@ python -m pip install -r requirements-dev.txt
 The full local security audit remains separate from CI. See
 [release notes](documentation/RELEASE-13.md) for the v1.0.0 release candidate.
 
+### Reproducible distribution builds
+
+On Linux x86_64 with Python 3.13 or 3.14, run from a clean, trusted checkout:
+
+```bash
+bash verify_reproducibility.bash
+```
+
+This performs two independent audited packaging builds, verifies their checksum
+manifests and requires identical wheel and source distribution bytes. The
+packaging scripts use pinned build tools and derive `SOURCE_DATE_EPOCH` from
+the Git commit. GitHub and GitLab CI also compare Python 3.13 and 3.14 artifacts
+within each service.
+
+Compare existing artifact directories without rebuilding:
+
+```bash
+bash verify_reproducibility.bash /path/to/first /path/to/second
+```
+
+Before publishing a new release, require green pipelines on both mirrors and
+compare their artifacts from the same commit. See
+[reproducible builds and release checklist](documentation/REPRODUCIBLE-BUILDS-18.md)
+for details and limitations. Previously published release assets are unchanged.
+
 ## License
 
 Copyright (c) 2026 David McCall.
