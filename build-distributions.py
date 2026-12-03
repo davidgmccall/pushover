@@ -127,6 +127,8 @@ def main():
         sdist_dir, wheel_dir, rebuilt_dir = (work / n for n in ('sdist', 'wheel', 'rebuilt'))
         build(source, sdist_dir, 'build_sdist')
         sdist = sdist_dir / (stem + '.tar.gz')
+        if 'SOURCE_DATE_EPOCH' in os.environ:
+            run(sys.executable, '-I', str(ROOT / 'normalize_sdist.py'), str(sdist), cwd=work)
         rebuilt_source = work / 'unpacked-source'
         unpack_sdist(sdist, stem, rebuilt_source, expected)
         scan(rebuilt_source)
